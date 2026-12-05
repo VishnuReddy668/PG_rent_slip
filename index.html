@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PG Rent Receipt Generator</title>
+  <link rel="icon" type="image/svg+xml" href="assets/pg-icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Auth Screen (shown when not logged in) -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="assets/pg-icon.svg" alt="" class="brand-icon" width="38" height="38">
+        <div>
+          <h1 class="auth-title">PG Rent Receipt Generator</h1>
+          <p class="auth-subtitle">Sign in or create your account to manage PG receipts</p>
+        </div>
+      </div>
+
+      <div id="file-protocol-warning" class="auth-alert hidden">
+        Please start the app with <code>npm start</code> (or <code>node server.js</code>) and open <strong>http://localhost:3000</strong> so accounts and receipts are saved in <code>data.db</code>.
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="auth-tab-login" class="auth-tab active" data-auth-tab="login">Sign In</button>
+        <button type="button" id="auth-tab-register" class="auth-tab" data-auth-tab="register">Create Account</button>
+      </div>
+
+      <div id="auth-error-box" class="auth-error hidden" role="alert"></div>
+
+      <!-- Sign In Form -->
+      <form id="login-form" class="form-stack" novalidate>
+        <div class="form-group">
+          <label for="login-username">Username <span class="required">*</span></label>
+          <input type="text" id="login-username" class="form-control" autocomplete="username" placeholder="Enter your username" required>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password <span class="required">*</span></label>
+          <input type="password" id="login-password" class="form-control" autocomplete="current-password" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+
+      <!-- Create Account Form -->
+      <form id="register-form" class="form-stack hidden" novalidate>
+        <div class="form-group">
+          <label for="reg-display-name">Owner / Account Name <span class="required">*</span></label>
+          <input type="text" id="reg-display-name" class="form-control" autocomplete="name" placeholder="e.g. Ramesh Kulkarni" required>
+        </div>
+        <div class="form-group">
+          <label for="reg-username">Username <span class="required">*</span></label>
+          <input type="text" id="reg-username" class="form-control" autocomplete="username" placeholder="e.g. ramesh_pg" required>
+          <small class="form-hint">3–32 characters (letters, numbers, _, ., -)</small>
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Password <span class="required">*</span></label>
+          <input type="password" id="reg-password" class="form-control" autocomplete="new-password" placeholder="Minimum 6 characters" required>
+        </div>
+        <div class="form-group">
+          <label for="reg-confirm-password">Confirm Password <span class="required">*</span></label>
+          <input type="password" id="reg-confirm-password" class="form-control" autocomplete="new-password" placeholder="Re-enter password" required>
+        </div>
+        <button type="submit" id="register-submit-btn" class="btn btn-primary btn-block">Create Account &amp; Sign In</button>
+      </form>
+
+      <p class="auth-footnote">All accounts and receipts are stored locally in <code>data.db</code> inside the project folder.</p>
+    </div>
+  </div>
+
+  <!-- Main Application Shell (hidden when unauthenticated or printing) -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <img src="assets/pg-icon.svg" alt="" class="brand-icon" width="32" height="32">
+        <div class="brand-text">
+          <span class="brand-title">PG Receipt</span>
+          <span class="brand-subtitle">Offline Manager</span>
+        </div>
+        <button type="button" id="sidebar-close-btn" class="icon-btn mobile-only" aria-label="Close navigation">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-page="dashboard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-page="generate">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          <span>Generate Receipt</span>
+        </button>
+        <button type="button" class="nav-item" data-page="history">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+          <span>Receipt History</span>
+        </button>
+        <button type="button" class="nav-item" data-page="tenants">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Tenants</span>
+        </button>
+        <button type="button" class="nav-item" data-page="profile">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/></svg>
+          <span>PG Profile</span>
+        </button>
+        <button type="button" class="nav-item" data-page="backup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Backup &amp; Restore</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="offline-badge">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Connected to data.db</span>
+        </div>
+        <div id="sidebar-pg-name" class="sidebar-pg-name">No PG configured</div>
+        <div class="sidebar-user-row">
+          <span id="sidebar-username" class="sidebar-username">@user</span>
+          <button type="button" id="logout-btn" class="btn btn-sm btn-secondary">Log Out</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-container">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="sidebar-toggle-btn" class="icon-btn mobile-only" aria-label="Open navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 id="page-title" class="page-title">Dashboard</h1>
+            <p id="page-subtitle" class="page-subtitle">Overview of rent collections and recent receipts</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="topbar-new-receipt-btn" class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New Receipt</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- PAGE 1: DASHBOARD -->
+        <section id="page-dashboard" class="page-view active">
+          <div id="profile-setup-alert" class="alert-banner hidden">
+            <div class="alert-content">
+              <strong>PG Profile Incomplete:</strong> Add your PG name, owner name, address, and contact number so they appear on generated receipts.
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" data-navigate="profile">Configure PG Profile</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Total Receipts Generated</div>
+              <div id="stat-total-receipts" class="stat-value">0</div>
+              <div class="stat-meta">All-time saved records</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total Rent Collected</div>
+              <div id="stat-total-collected" class="stat-value">₹0.00</div>
+              <div class="stat-meta">Cumulative receipt total</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Current Month Receipts</div>
+              <div id="stat-month-receipts" class="stat-value">0</div>
+              <div id="stat-month-label" class="stat-meta">This month</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Current Month Collection</div>
+              <div id="stat-month-collected" class="stat-value">₹0.00</div>
+              <div id="stat-active-tenants" class="stat-meta">0 saved tenants</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Recent Receipts</h2>
+                <p class="card-description">Latest rent receipts generated on this computer</p>
+              </div>
+              <div class="card-header-actions">
+                <button type="button" class="btn btn-sm btn-secondary" data-navigate="history">View All</button>
+                <button type="button" class="btn btn-sm btn-primary" data-navigate="generate">Generate Receipt</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Receipt No.</th>
+                    <th>Payment Date</th>
+                    <th>Tenant</th>
+                    <th>Room</th>
+                    <th>Rent Month</th>
+                    <th>Method</th>
+                    <th class="text-right">Amount</th>
+                    <th class="text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-recent-tbody">
+                  <tr><td colspan="8" class="empty-cell">No receipts generated yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 2: GENERATE RECEIPT -->
+        <section id="page-generate" class="page-view">
+          <div class="generate-layout">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Receipt Details</h2>
+                  <p class="card-description">Fill in the payment details, then preview and confirm to save.</p>
+                </div>
+                <div class="receipt-seq-pill">
+                  <span>Next Receipt No:</span>
+                  <strong id="gen-next-receipt-no">REC-0001</strong>
+                </div>
+              </div>
+
+              <form id="generate-receipt-form" class="form-stack" novalidate>
+                <div class="mode-toggle" role="group" aria-label="Tenant selection mode">
+                  <button type="button" id="mode-saved-btn" class="mode-btn active" data-mode="saved">Saved Tenant</button>
+                  <button type="button" id="mode-onetime-btn" class="mode-btn" data-mode="onetime">One-Time Tenant</button>
+                </div>
+
+                <div id="saved-tenant-group" class="form-group">
+                  <label for="gen-tenant-select">Select Saved Tenant <span class="required">*</span></label>
+                  <select id="gen-tenant-select" class="form-control">
+                    <option value="">-- Choose a tenant --</option>
+                  </select>
+                  <small class="form-hint">Selecting a tenant auto-fills name, room number, and monthly rent.</small>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="gen-tenant-name">Tenant Name <span class="required">*</span></label>
+                    <input type="text" id="gen-tenant-name" class="form-control" placeholder="e.g. Rahul Sharma" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="gen-room-number">Room Number <span class="required">*</span></label>
+                    <input type="text" id="gen-room-number" class="form-control" placeholder="e.g. 204" required>
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="gen-amount">Payment Amount (₹) <span class="required">*</span></label>
+                    <input type="number" id="gen-amount" class="form-control" min="1" step="0.01" placeholder="e.g. 8500" required>
+                    <small id="gen-amount-words-preview" class="form-hint accent-hint">Enter amount to preview in words</small>
+                  </div>
+                  <div class="form-group">
+                    <label for="gen-payment-date">Payment Date <span class="required">*</span></label>
+                    <input type="date" id="gen-payment-date" class="form-control" required>
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="gen-rent-month">Rent Month / Billing Period <span class="required">*</span></label>
+                    <input type="month" id="gen-rent-month" class="form-control" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="gen-payment-method">Payment Method <span class="required">*</span></label>
+                    <select id="gen-payment-method" class="form-control" required>
+                      <option value="UPI">UPI</option>
+                      <option value="Cash">Cash</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="gen-transaction-id">Transaction ID / Reference <span class="optional">(Optional)</span></label>
+                    <input type="text" id="gen-transaction-id" class="form-control" placeholder="e.g. UPI Ref 4321987654">
+                  </div>
+                  <div class="form-group">
+                    <label for="gen-mobile-number">Tenant Mobile <span class="optional">(Optional)</span></label>
+                    <input type="tel" id="gen-mobile-number" class="form-control" placeholder="e.g. 9876543210">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="gen-remarks">Additional Remarks <span class="optional">(Optional)</span></label>
+                  <input type="text" id="gen-remarks" class="form-control" placeholder="e.g. Includes electricity charges / maintenance">
+                </div>
+
+                <div class="form-actions">
+                  <button type="button" id="gen-reset-btn" class="btn btn-secondary">Clear Form</button>
+                  <button type="submit" class="btn btn-primary">Preview &amp; Confirm Receipt</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Side Summary Card -->
+            <div class="card summary-panel">
+              <div class="card-header">
+                <h2 class="card-title">Live Summary</h2>
+              </div>
+              <div class="summary-list">
+                <div class="summary-row">
+                  <span>PG Name</span>
+                  <strong id="summary-pg-name">—</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Receipt Number</span>
+                  <strong id="summary-receipt-no">—</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Tenant</span>
+                  <strong id="summary-tenant">—</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Room</span>
+                  <strong id="summary-room">—</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Billing Period</span>
+                  <strong id="summary-period">—</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Payment Method</span>
+                  <strong id="summary-method">UPI</strong>
+                </div>
+                <div class="summary-row summary-total">
+                  <span>Amount</span>
+                  <strong id="summary-amount">₹0.00</strong>
+                </div>
+              </div>
+              <div class="summary-note">
+                Receipts are saved to your local database only after you review the A4 preview and click <strong>Confirm &amp; Save Receipt</strong>.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: RECEIPT HISTORY -->
+        <section id="page-history" class="page-view">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">All Generated Receipts</h2>
+                <p class="card-description">Saved receipts preserve an immutable snapshot of tenant and PG details.</p>
+              </div>
+              <div class="card-header-actions">
+                <span id="history-filter-summary" class="pill-neutral">0 receipts</span>
+              </div>
+            </div>
+
+            <div class="filter-bar">
+              <div class="filter-item filter-search">
+                <label for="history-search">Search Tenant or Receipt No.</label>
+                <input type="text" id="history-search" class="form-control" placeholder="Search by tenant name or REC-...">
+              </div>
+              <div class="filter-item">
+                <label for="history-filter-month">Filter by Rent Month</label>
+                <input type="month" id="history-filter-month" class="form-control">
+              </div>
+              <div class="filter-item">
+                <label for="history-filter-method">Payment Method</label>
+                <select id="history-filter-method" class="form-control">
+                  <option value="">All Methods</option>
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="filter-item filter-clear">
+                <button type="button" id="history-clear-filters-btn" class="btn btn-secondary">Reset Filters</button>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Receipt No.</th>
+                    <th>Payment Date</th>
+                    <th>Tenant Name</th>
+                    <th>Room</th>
+                    <th>Rent Month</th>
+                    <th>Method</th>
+                    <th class="text-right">Amount</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="history-tbody">
+                  <tr><td colspan="8" class="empty-cell">No receipts found.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 4: TENANTS -->
+        <section id="page-tenants" class="page-view">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Tenant Directory</h2>
+                <p class="card-description">Manage PG residents and view individual payment histories.</p>
+              </div>
+              <div class="card-header-actions">
+                <button type="button" id="add-tenant-btn" class="btn btn-primary">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <span>Add Tenant</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="filter-bar">
+              <div class="filter-item filter-search">
+                <label for="tenant-search">Search Tenants</label>
+                <input type="text" id="tenant-search" class="form-control" placeholder="Search by tenant name, room number, or mobile...">
+              </div>
+              <div class="filter-item filter-clear">
+                <span id="tenant-count-pill" class="pill-neutral">0 tenants</span>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tenant Name</th>
+                    <th>Room No.</th>
+                    <th>Mobile</th>
+                    <th class="text-right">Monthly Rent</th>
+                    <th>Joining Date</th>
+                    <th class="text-right">Receipts</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="tenants-tbody">
+                  <tr><td colspan="7" class="empty-cell">No tenants added yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 5: PG PROFILE -->
+        <section id="page-profile" class="page-view">
+          <div class="profile-layout">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">PG Profile &amp; Receipt Branding</h2>
+                  <p class="card-description">These details appear automatically on every newly generated rent receipt.</p>
+                </div>
+              </div>
+
+              <form id="pg-profile-form" class="form-stack" novalidate>
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="prof-pg-name">PG / Hostel Name <span class="required">*</span></label>
+                    <input type="text" id="prof-pg-name" class="form-control" placeholder="e.g. Sri Sai Executive PG" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="prof-owner-name">Owner / Authorized Signatory Name <span class="required">*</span></label>
+                    <input type="text" id="prof-owner-name" class="form-control" placeholder="e.g. Suresh Reddy" required>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="prof-address">Full Address <span class="required">*</span></label>
+                  <textarea id="prof-address" class="form-control" rows="3" placeholder="e.g. #42, 2nd Cross, BTM Layout 2nd Stage, Bengaluru - 560076" required></textarea>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="prof-contact">Contact Number <span class="required">*</span></label>
+                    <input type="tel" id="prof-contact" class="form-control" placeholder="e.g. +91 98765 43210" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="prof-email">Email Address <span class="optional">(Optional)</span></label>
+                    <input type="email" id="prof-email" class="form-control" placeholder="e.g. contact@srisaipg.in">
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="prof-gstin">GSTIN <span class="optional">(Optional)</span></label>
+                    <input type="text" id="prof-gstin" class="form-control" placeholder="e.g. 29ABCDE1234F1Z5" maxlength="15">
+                  </div>
+                  <div class="form-group">
+                    <label for="prof-receipt-prefix">Receipt Number Prefix</label>
+                    <input type="text" id="prof-receipt-prefix" class="form-control" placeholder="REC" maxlength="10" value="REC">
+                    <small class="form-hint">Next receipt will be formatted as <strong id="prof-next-preview">REC-0001</strong></small>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="prof-logo-input">PG Logo <span class="optional">(Optional, PNG/JPG/SVG)</span></label>
+                  <div class="logo-upload-row">
+                    <div id="prof-logo-preview-box" class="logo-preview-box">
+                      <span class="logo-placeholder">No Logo</span>
+                    </div>
+                    <div class="logo-upload-controls">
+                      <input type="file" id="prof-logo-input" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="file-input-control">
+                      <button type="button" id="prof-remove-logo-btn" class="btn btn-sm btn-secondary hidden">Remove Logo</button>
+                      <small class="form-hint">Stored locally in IndexedDB. Large images are automatically optimized.</small>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Save PG Profile</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 6: BACKUP & RESTORE -->
+        <section id="page-backup" class="page-view">
+          <div class="backup-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Export Backup (JSON)</h2>
+                  <p class="card-description">Download a complete local backup of your PG profile, tenants, receipt history, and settings.</p>
+                </div>
+              </div>
+              <div class="backup-card-body">
+                <div class="backup-stats" id="backup-current-stats">
+                  <div><span>PG Profile:</span> <strong id="bk-stat-profile">Not set</strong></div>
+                  <div><span>Tenants:</span> <strong id="bk-stat-tenants">0</strong></div>
+                  <div><span>Receipts:</span> <strong id="bk-stat-receipts">0</strong></div>
+                </div>
+                <p class="muted-text">Keep periodic backups on a USB drive or secondary folder so you never lose records if you clear browser data or change laptops.</p>
+                <button type="button" id="export-backup-btn" class="btn btn-primary">Download Backup JSON</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Import Backup (JSON)</h2>
+                  <p class="card-description">Restore data from a previously exported PG Rent Receipt Generator JSON file.</p>
+                </div>
+              </div>
+              <div class="backup-card-body">
+                <div class="form-group">
+                  <label for="import-backup-input">Select Backup File (.json)</label>
+                  <input type="file" id="import-backup-input" accept=".json,application/json" class="file-input-control">
+                </div>
+                <div id="import-preview-box" class="import-preview-box hidden"></div>
+                <div class="form-actions-left">
+                  <button type="button" id="import-backup-btn" class="btn btn-primary" disabled>Validate &amp; Restore Backup</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Sample Testing Data</h2>
+                  <p class="card-description">Load sample PG profile, tenants, and example receipts to evaluate the app quickly.</p>
+                </div>
+              </div>
+              <div class="backup-card-body">
+                <p class="muted-text">If you already have data, you will be asked for confirmation before replacing existing records.</p>
+                <div class="form-actions-left">
+                  <button type="button" id="load-sample-data-btn" class="btn btn-secondary">Load Sample Data</button>
+                  <button type="button" id="clear-all-data-btn" class="btn btn-danger-outline">Clear All Local Data</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT TENANT -->
+  <div id="tenant-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tenant-modal-title">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h3 id="tenant-modal-title" class="modal-title">Add Tenant</h3>
+        <button type="button" class="icon-btn modal-close" data-close-modal="tenant-modal" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="tenant-form" class="modal-body form-stack" novalidate>
+        <input type="hidden" id="tenant-edit-id">
+        <div class="form-group">
+          <label for="tenant-name-input">Tenant Name <span class="required">*</span></label>
+          <input type="text" id="tenant-name-input" class="form-control" placeholder="e.g. Karthik Nair" required>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="tenant-room-input">Room Number <span class="required">*</span></label>
+            <input type="text" id="tenant-room-input" class="form-control" placeholder="e.g. 102" required>
+          </div>
+          <div class="form-group">
+            <label for="tenant-mobile-input">Mobile Number <span class="required">*</span></label>
+            <input type="tel" id="tenant-mobile-input" class="form-control" placeholder="e.g. 9876543210" required>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="tenant-rent-input">Monthly Rent (₹) <span class="required">*</span></label>
+            <input type="number" id="tenant-rent-input" class="form-control" min="1" step="0.01" placeholder="e.g. 9000" required>
+          </div>
+          <div class="form-group">
+            <label for="tenant-joining-input">Joining Date <span class="optional">(Optional)</span></label>
+            <input type="date" id="tenant-joining-input" class="form-control">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="tenant-modal">Cancel</button>
+          <button type="submit" id="tenant-save-btn" class="btn btn-primary">Save Tenant</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: TENANT HISTORY -->
+  <div id="tenant-history-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tenant-history-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="tenant-history-title" class="modal-title">Tenant Payment History</h3>
+          <p id="tenant-history-subtitle" class="modal-subtitle"></p>
+        </div>
+        <button type="button" class="icon-btn modal-close" data-close-modal="tenant-history-modal" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div id="tenant-history-summary" class="tenant-history-summary"></div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Receipt No.</th>
+                <th>Payment Date</th>
+                <th>Rent Month</th>
+                <th>Method</th>
+                <th class="text-right">Amount</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tenant-history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="tenant-history-new-receipt-btn" class="btn btn-primary">Generate Receipt for Tenant</button>
+        <button type="button" class="btn btn-secondary" data-close-modal="tenant-history-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RECEIPT PREVIEW / PRINT -->
+  <div id="receipt-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="receipt-modal-title" class="modal-title">Rent Receipt Preview</h3>
+          <p id="receipt-modal-subtitle" class="modal-subtitle">A4 Print-Ready Format</p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="receipt-confirm-save-btn" class="btn btn-primary hidden">Confirm &amp; Save Receipt</button>
+          <button type="button" id="receipt-print-btn" class="btn btn-primary hidden">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>Print / Save as PDF</span>
+          </button>
+          <button type="button" class="icon-btn modal-close" data-close-modal="receipt-modal" aria-label="Close">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-body receipt-modal-scroll">
+        <div id="receipt-modal-sheet-container" class="receipt-preview-stage"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMATION -->
+  <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h3 id="confirm-modal-title" class="modal-title">Confirm Action</h3>
+        <button type="button" class="icon-btn modal-close" data-close-modal="confirm-modal" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-modal-message" class="confirm-message"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-secondary" data-close-modal="confirm-modal">Cancel</button>
+        <button type="button" id="confirm-accept-btn" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Dedicated Print Root (visible only in @media print) -->
+  <div id="print-root" class="print-root" aria-hidden="true"></div>
+
+  <script src="database.js"></script>
+  <script src="receipt.js"></script>
+  <script src="backup.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

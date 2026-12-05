@@ -1,0 +1,12 @@
+{
+  "name": "pg-rent-receipt-generator",
+  "version": "1.0.0",
+  "description": "Lightweight PG Rent Receipt Generator with account login and local SQLite data.db storage.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

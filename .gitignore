@@ -1,0 +1,25 @@
+# Node / Logs / Environment
+node_modules/
+npm-debug.log*
+.env
+.env.*
+
+# SQLite temporary journal / lock files
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Note: data.db is intentionally NOT ignored so your local database file
+# can be committed to your repository. Uncomment the line below if you want
+# deployments to start with a fresh empty database instead:
+# data.db
+
+# Exported personal JSON backups
+pg-receipt-backup-*.json
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
