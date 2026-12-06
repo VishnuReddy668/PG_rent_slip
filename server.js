@@ -45,6 +45,8 @@ db.exec(`
     username_lower TEXT NOT NULL UNIQUE,
     display_name TEXT NOT NULL,
     password_hash TEXT NOT NULL,
+    security_question TEXT NOT NULL DEFAULT '',
+    security_answer_hash TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
   );
 
@@ -73,6 +75,7 @@ db.exec(`
     user_id TEXT PRIMARY KEY,
     receipt_prefix TEXT NOT NULL DEFAULT 'REC',
     next_sequence_number INTEGER NOT NULL DEFAULT 1,
+    receipt_design TEXT NOT NULL DEFAULT 'classic',
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
@@ -98,7 +101,10 @@ db.exec(`
     is_one_time_tenant INTEGER NOT NULL DEFAULT 0,
     tenant_snapshot_json TEXT NOT NULL,
     pg_snapshot_json TEXT NOT NULL,
+    actual_rent REAL NOT NULL DEFAULT 0,
     amount REAL NOT NULL,
+    balance_amount REAL NOT NULL DEFAULT 0,
+    design TEXT NOT NULL DEFAULT 'classic',
     amount_in_words TEXT NOT NULL,
     payment_date TEXT NOT NULL,
     rent_month TEXT NOT NULL,
@@ -116,9 +122,40 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_receipts_tenant ON receipts(user_id, tenant_id);
 `);
 
+function ensureColumn(tableName, columnName, columnDef) {
+  const cols = db.prepare(`PRAGMA table_info(${tableName})`).all();
+  const exists = cols.some((c) => c.name === columnName);
+  if (!exists) {
+    db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${columnDef};`);
+  }
+}
+
+// Safe additive migrations for existing data.db files
+ensureColumn('users', 'security_question', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('users', 'security_answer_hash', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('user_settings', 'receipt_design', "TEXT NOT NULL DEFAULT 'classic'");
+ensureColumn('receipts', 'actual_rent', 'REAL NOT NULL DEFAULT 0');
+ensureColumn('receipts', 'balance_amount', 'REAL NOT NULL DEFAULT 0');
+ensureColumn('receipts', 'design', "TEXT NOT NULL DEFAULT 'classic'");
+
 // ============================================================================
 // Helpers
 // ============================================================================
+
+const VALID_DESIGNS = ['classic', 'voucher', 'invoice'];
+
+function sanitizeDesign(design) {
+  const val = String(design || 'classic').trim().toLowerCase();
+  return VALID_DESIGNS.includes(val) ? val : 'classic';
+}
+
+function normalizeAnswer(answer) {
+  return String(answer || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function normalizePhoneDigits(phone) {
+  return String(phone || '').replace(/\D+/g, '').slice(-10);
+}
 
 function generateId(prefix) {
   return (prefix ? prefix + '_' : '') + crypto.randomUUID();
@@ -283,19 +320,20 @@ function createSessionForUser(req, res, user) {
 
 function getUserSettings(userId) {
   let row = db
-    .prepare('SELECT receipt_prefix, next_sequence_number FROM user_settings WHERE user_id = ?')
+    .prepare('SELECT receipt_prefix, next_sequence_number, receipt_design FROM user_settings WHERE user_id = ?')
     .get(userId);
 
   if (!row) {
     db.prepare(
-      'INSERT OR IGNORE INTO user_settings (user_id, receipt_prefix, next_sequence_number) VALUES (?, ?, ?)'
-    ).run(userId, 'REC', 1);
-    row = { receipt_prefix: 'REC', next_sequence_number: 1 };
+      'INSERT OR IGNORE INTO user_settings (user_id, receipt_prefix, next_sequence_number, receipt_design) VALUES (?, ?, ?, ?)'
+    ).run(userId, 'REC', 1, 'classic');
+    row = { receipt_prefix: 'REC', next_sequence_number: 1, receipt_design: 'classic' };
   }
 
   return {
     receiptPrefix: sanitizePrefix(row.receipt_prefix),
-    nextSequenceNumber: Math.max(1, parseInt(row.next_sequence_number, 10) || 1)
+    nextSequenceNumber: Math.max(1, parseInt(row.next_sequence_number, 10) || 1),
+    receiptDesign: sanitizeDesign(row.receipt_design)
   };
 }
 
@@ -344,15 +382,26 @@ function mapTenantRow(row) {
 }
 
 function mapReceiptRow(row) {
+  const tenantSnapshot = JSON.parse(row.tenant_snapshot_json);
+  const amount = Number(row.amount);
+  const storedActual = Number(row.actual_rent);
+  const actualRent = storedActual > 0 ? storedActual : (Number(tenantSnapshot.monthlyRent) || amount);
+  const balanceAmount = storedActual > 0
+    ? Number(row.balance_amount)
+    : Math.max(0, Number((actualRent - amount).toFixed(2)));
+
   return {
     id: row.id,
     receiptNumber: row.receipt_number,
     sequenceNumber: Number(row.sequence_number),
     tenantId: row.tenant_id || null,
     isOneTimeTenant: Boolean(row.is_one_time_tenant),
-    tenantSnapshot: JSON.parse(row.tenant_snapshot_json),
+    tenantSnapshot,
     pgSnapshot: JSON.parse(row.pg_snapshot_json),
-    amount: Number(row.amount),
+    actualRent,
+    amount,
+    balanceAmount,
+    design: sanitizeDesign(row.design),
     amountInWords: row.amount_in_words,
     paymentDate: row.payment_date,
     rentMonth: row.rent_month,
@@ -460,10 +509,10 @@ function restoreUserBundle(userId, bundle) {
     const insertReceipt = db.prepare(
       `INSERT INTO receipts (
          id, user_id, receipt_number, sequence_number, tenant_id, is_one_time_tenant,
-         tenant_snapshot_json, pg_snapshot_json, amount, amount_in_words,
-         payment_date, rent_month, billing_period_label, payment_method,
+         tenant_snapshot_json, pg_snapshot_json, actual_rent, amount, balance_amount, design,
+         amount_in_words, payment_date, rent_month, billing_period_label, payment_method,
          transaction_id, remarks, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
     let maxSeq = 0;
@@ -476,6 +525,12 @@ function restoreUserBundle(userId, bundle) {
       const finalReceiptId = existingOwner && existingOwner.user_id !== userId ? generateId('rcp') : rawId;
 
       const mappedTenantId = r.tenantId ? (tenantIdMap[r.tenantId] || null) : null;
+      const amount = Number(r.amount);
+      const tSnap = r.tenantSnapshot || {};
+      const actualRent = Number(r.actualRent) > 0 ? Number(r.actualRent) : (Number(tSnap.monthlyRent) || amount);
+      const balanceAmount = r.balanceAmount !== undefined && Number.isFinite(Number(r.balanceAmount))
+        ? Math.max(0, Number(r.balanceAmount))
+        : Math.max(0, Number((actualRent - amount).toFixed(2)));
 
       insertReceipt.run(
         finalReceiptId,
@@ -484,9 +539,12 @@ function restoreUserBundle(userId, bundle) {
         seq,
         mappedTenantId,
         r.isOneTimeTenant ? 1 : 0,
-        JSON.stringify(r.tenantSnapshot || {}),
+        JSON.stringify(tSnap),
         JSON.stringify(r.pgSnapshot || {}),
-        Number(r.amount),
+        actualRent,
+        amount,
+        balanceAmount,
+        sanitizeDesign(r.design),
         String(r.amountInWords || '').trim(),
         String(r.paymentDate || '').trim(),
         String(r.rentMonth || '').trim(),
@@ -501,14 +559,16 @@ function restoreUserBundle(userId, bundle) {
     const safePrefix = sanitizePrefix(importedSettings.receiptPrefix || 'REC');
     const importedNextSeq = parseInt(importedSettings.nextSequenceNumber, 10) || 1;
     const safeNextSeq = Math.max(importedNextSeq, maxSeq + 1, 1);
+    const safeDesign = sanitizeDesign(importedSettings.receiptDesign || 'classic');
 
     db.prepare(
-      `INSERT INTO user_settings (user_id, receipt_prefix, next_sequence_number)
-       VALUES (?, ?, ?)
+      `INSERT INTO user_settings (user_id, receipt_prefix, next_sequence_number, receipt_design)
+       VALUES (?, ?, ?, ?)
        ON CONFLICT(user_id) DO UPDATE SET
          receipt_prefix = excluded.receipt_prefix,
-         next_sequence_number = excluded.next_sequence_number`
-    ).run(userId, safePrefix, safeNextSeq);
+         next_sequence_number = excluded.next_sequence_number,
+         receipt_design = excluded.receipt_design`
+    ).run(userId, safePrefix, safeNextSeq, safeDesign);
 
     db.exec('COMMIT;');
   } catch (err) {
@@ -543,6 +603,8 @@ async function handleApi(req, res, pathname) {
     const username = String(body.username || '').trim();
     const displayName = String(body.displayName || username).trim();
     const password = String(body.password || '');
+    const securityQuestion = String(body.securityQuestion || '').trim();
+    const securityAnswer = normalizeAnswer(body.securityAnswer || '');
 
     if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) {
       sendJson(res, 400, {
@@ -553,6 +615,13 @@ async function handleApi(req, res, pathname) {
 
     if (password.length < 6) {
       sendJson(res, 400, { error: 'Password must be at least 6 characters long.' });
+      return;
+    }
+
+    if (!securityQuestion || !securityAnswer) {
+      sendJson(res, 400, {
+        error: 'Please select a security question and provide an answer for password recovery.'
+      });
       return;
     }
 
@@ -572,17 +641,27 @@ async function handleApi(req, res, pathname) {
     };
     const now = new Date().toISOString();
     const passwordHash = hashPassword(password);
+    const securityAnswerHash = hashPassword(securityAnswer);
 
     db.exec('BEGIN IMMEDIATE;');
     try {
       db.prepare(
-        `INSERT INTO users (id, username, username_lower, display_name, password_hash, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(user.id, user.username, usernameLower, user.displayName, passwordHash, now);
+        `INSERT INTO users (id, username, username_lower, display_name, password_hash, security_question, security_answer_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        user.id,
+        user.username,
+        usernameLower,
+        user.displayName,
+        passwordHash,
+        securityQuestion,
+        securityAnswerHash,
+        now
+      );
 
       db.prepare(
-        'INSERT INTO user_settings (user_id, receipt_prefix, next_sequence_number) VALUES (?, ?, ?)'
-      ).run(user.id, 'REC', 1);
+        'INSERT INTO user_settings (user_id, receipt_prefix, next_sequence_number, receipt_design) VALUES (?, ?, ?, ?)'
+      ).run(user.id, 'REC', 1, 'classic');
 
       db.exec('COMMIT;');
     } catch (err) {
@@ -592,6 +671,112 @@ async function handleApi(req, res, pathname) {
 
     const cookie = createSessionForUser(req, res, user);
     sendJson(res, 201, { user }, { 'Set-Cookie': cookie });
+    return;
+  }
+
+  // Auth: forgot password lookup
+  if (req.method === 'POST' && pathname === '/api/auth/forgot/lookup') {
+    const body = await readJsonBody(req);
+    const username = String(body.username || '').trim();
+    if (!username) {
+      sendJson(res, 400, { error: 'Please enter your username.' });
+      return;
+    }
+
+    const row = db
+      .prepare('SELECT id, username, security_question, security_answer_hash FROM users WHERE username_lower = ?')
+      .get(username.toLowerCase());
+
+    if (!row) {
+      sendJson(res, 404, { error: 'No account found with that username.' });
+      return;
+    }
+
+    if (row.security_question && row.security_answer_hash) {
+      sendJson(res, 200, {
+        username: row.username,
+        method: 'security_question',
+        question: row.security_question
+      });
+      return;
+    }
+
+    const profile = db
+      .prepare('SELECT contact_number FROM pg_profiles WHERE user_id = ?')
+      .get(row.id);
+
+    if (profile && normalizePhoneDigits(profile.contact_number)) {
+      sendJson(res, 200, {
+        username: row.username,
+        method: 'pg_contact',
+        question: 'Enter the Contact Number saved in your PG Profile to verify your account'
+      });
+      return;
+    }
+
+    sendJson(res, 400, {
+      error: 'This older account does not have a security question or PG Profile contact set for recovery.'
+    });
+    return;
+  }
+
+  // Auth: forgot password reset
+  if (req.method === 'POST' && pathname === '/api/auth/forgot/reset') {
+    const body = await readJsonBody(req);
+    const username = String(body.username || '').trim();
+    const answer = String(body.answer || '');
+    const newPassword = String(body.newPassword || '');
+
+    if (!username || !answer || !newPassword) {
+      sendJson(res, 400, { error: 'Username, verification answer, and new password are required.' });
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      sendJson(res, 400, { error: 'New password must be at least 6 characters long.' });
+      return;
+    }
+
+    const row = db
+      .prepare('SELECT id, security_question, security_answer_hash FROM users WHERE username_lower = ?')
+      .get(username.toLowerCase());
+
+    if (!row) {
+      sendJson(res, 404, { error: 'Account not found.' });
+      return;
+    }
+
+    let verified = false;
+    if (row.security_question && row.security_answer_hash) {
+      verified = verifyPassword(normalizeAnswer(answer), row.security_answer_hash);
+    } else {
+      const profile = db
+        .prepare('SELECT contact_number FROM pg_profiles WHERE user_id = ?')
+        .get(row.id);
+      if (profile) {
+        const expectedDigits = normalizePhoneDigits(profile.contact_number);
+        const givenDigits = normalizePhoneDigits(answer);
+        verified = Boolean(expectedDigits && givenDigits && expectedDigits === givenDigits);
+      }
+    }
+
+    if (!verified) {
+      sendJson(res, 401, { error: 'Verification answer did not match our records.' });
+      return;
+    }
+
+    const newHash = hashPassword(newPassword);
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newHash, row.id);
+      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(row.id);
+      db.exec('COMMIT;');
+    } catch (err) {
+      db.exec('ROLLBACK;');
+      throw err;
+    }
+
+    sendJson(res, 200, { ok: true });
     return;
   }
 
@@ -786,10 +971,27 @@ async function handleApi(req, res, pathname) {
     }
   }
 
+  // Save preferred receipt design
+  if (req.method === 'PUT' && pathname === '/api/settings/design') {
+    const body = await readJsonBody(req);
+    const receiptDesign = sanitizeDesign(body.receiptDesign);
+    getUserSettings(user.id);
+    db.prepare('UPDATE user_settings SET receipt_design = ? WHERE user_id = ?').run(
+      receiptDesign,
+      user.id
+    );
+    sendJson(res, 200, { settings: getUserSettings(user.id) });
+    return;
+  }
+
   // Create Receipt (Atomic Sequential Numbering)
   if (req.method === 'POST' && pathname === '/api/receipts') {
     const body = await readJsonBody(req);
     const amount = Number(body.amount);
+    const actualRentInput = Number(body.actualRent);
+    const actualRent = Number.isFinite(actualRentInput) && actualRentInput > 0 ? actualRentInput : amount;
+    const balanceAmount = Math.max(0, Number((actualRent - amount).toFixed(2)));
+    const design = sanitizeDesign(body.design);
     const tenantSnapshot = body.tenantSnapshot || {};
     const pgSnapshot = body.pgSnapshot || {};
     const paymentDate = String(body.paymentDate || '').trim();
@@ -800,8 +1002,12 @@ async function handleApi(req, res, pathname) {
       sendJson(res, 400, { error: 'Tenant Name and Room Number are required.' });
       return;
     }
+    if (!Number.isFinite(actualRent) || actualRent <= 0) {
+      sendJson(res, 400, { error: 'Actual rent must be greater than zero.' });
+      return;
+    }
     if (!Number.isFinite(amount) || amount <= 0) {
-      sendJson(res, 400, { error: 'Payment amount must be greater than zero.' });
+      sendJson(res, 400, { error: 'Current paying amount must be greater than zero.' });
       return;
     }
     if (!paymentDate || !rentMonth || !paymentMethod) {
@@ -824,10 +1030,10 @@ async function handleApi(req, res, pathname) {
       db.prepare(
         `INSERT INTO receipts (
            id, user_id, receipt_number, sequence_number, tenant_id, is_one_time_tenant,
-           tenant_snapshot_json, pg_snapshot_json, amount, amount_in_words,
-           payment_date, rent_month, billing_period_label, payment_method,
+           tenant_snapshot_json, pg_snapshot_json, actual_rent, amount, balance_amount, design,
+           amount_in_words, payment_date, rent_month, billing_period_label, payment_method,
            transaction_id, remarks, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         id,
         user.id,
@@ -839,7 +1045,7 @@ async function handleApi(req, res, pathname) {
           name: String(tenantSnapshot.name || '').trim(),
           roomNumber: String(tenantSnapshot.roomNumber || '').trim(),
           mobileNumber: String(tenantSnapshot.mobileNumber || '').trim(),
-          monthlyRent: Number(tenantSnapshot.monthlyRent || 0),
+          monthlyRent: Number(tenantSnapshot.monthlyRent || actualRent),
           joiningDate: String(tenantSnapshot.joiningDate || '').trim()
         }),
         JSON.stringify({
@@ -851,7 +1057,10 @@ async function handleApi(req, res, pathname) {
           gstin: String(pgSnapshot.gstin || '').trim(),
           logoDataUrl: String(pgSnapshot.logoDataUrl || '')
         }),
+        actualRent,
         amount,
+        balanceAmount,
+        design,
         String(body.amountInWords || '').trim(),
         paymentDate,
         rentMonth,
@@ -862,8 +1071,9 @@ async function handleApi(req, res, pathname) {
         now
       );
 
-      db.prepare('UPDATE user_settings SET next_sequence_number = ? WHERE user_id = ?').run(
+      db.prepare('UPDATE user_settings SET next_sequence_number = ?, receipt_design = ? WHERE user_id = ?').run(
         seqInfo.sequenceNumber + 1,
+        design,
         user.id
       );
 

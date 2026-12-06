@@ -292,6 +292,88 @@ body {
   font-size: 13px;
 }
 
+.auth-success {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--success-tint);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #d1fae5;
+  font-size: 13px;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.text-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #93c5fd;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.text-link-btn:hover {
+  text-decoration: underline;
+}
+
+.forgot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.forgot-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.forgot-question-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.form-control-sm {
+  padding: 6px 10px;
+  font-size: 12.5px;
+  width: auto;
+}
+
+.balance-due-pill {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.balance-clear-pill {
+  color: #6ee7b7;
+}
+
 .auth-alert {
   padding: 10px 12px;
   border-radius: var(--radius-md);
@@ -1410,6 +1492,541 @@ textarea.form-control {
   color: #475569;
 }
 
+.rcp-balance-due {
+  color: #b45309 !important;
+  font-weight: 700 !important;
+}
+
+.rcp-balance-clear {
+  color: #047857 !important;
+}
+
+.mono-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Design 2: Indian PG Receipt Book / Cash Voucher (.receipt-voucher)
+   ========================================================================== */
+
+.receipt-voucher {
+  padding: 20px;
+  background-color: #fffdf8;
+  border: 1px solid #cbd5e1;
+}
+
+.vch-frame {
+  border: 2px solid #1e293b;
+  padding: 18px 20px;
+  background-color: #ffffff;
+}
+
+.vch-header {
+  text-align: center;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid #1e293b;
+}
+
+.vch-header-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.vch-logo {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  border: 1px solid #e2e8f0;
+  padding: 3px;
+  border-radius: 3px;
+}
+
+.vch-pg-name {
+  margin: 0 0 3px;
+  font-size: 20px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #0f172a;
+}
+
+.vch-pg-address {
+  margin: 0 0 2px;
+  font-size: 11.5px;
+  color: #334155;
+}
+
+.vch-pg-contact {
+  margin: 0;
+  font-size: 11px;
+  color: #475569;
+}
+
+.vch-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  margin: 12px 0 14px;
+  background-color: #f1f5f9;
+  border: 1px solid #94a3b8;
+}
+
+.vch-strip-title {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #0f172a;
+}
+
+.vch-strip-item {
+  font-size: 12px;
+  color: #334155;
+}
+
+.vch-strip-item strong {
+  font-family: var(--font-mono);
+  color: #0f172a;
+}
+
+.vch-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.vch-line-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.vch-label {
+  color: #475569;
+  white-space: nowrap;
+}
+
+.vch-fill {
+  flex: 1;
+  border-bottom: 1px dotted #64748b;
+  padding-bottom: 2px;
+  color: #0f172a;
+}
+
+.vch-line-split {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 18px;
+}
+
+.vch-split-left,
+.vch-split-right {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.vch-ledger {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+}
+
+.vch-ledger th,
+.vch-ledger td {
+  border: 1px solid #94a3b8;
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.vch-ledger th {
+  background-color: #f8fafc;
+  color: #1e293b;
+  font-weight: 700;
+  text-align: left;
+}
+
+.vch-ledger th.text-right {
+  text-align: right;
+}
+
+.vch-payment-bar {
+  border: 1px solid #cbd5e1;
+  background-color: #f8fafc;
+  padding: 9px 12px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.vch-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.vch-mode-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.vch-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid #334155;
+  font-size: 11px;
+  font-weight: 700;
+  background-color: #ffffff;
+}
+
+.vch-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 6px;
+}
+
+.vch-stamp-box {
+  width: 94px;
+  height: 70px;
+  border: 1px dashed #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.vch-stamp-inner {
+  font-size: 10px;
+  line-height: 1.25;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.vch-stamp-inner span {
+  font-weight: 400;
+  font-size: 9px;
+}
+
+.vch-amount-pill {
+  border: 2px solid #0f172a;
+  padding: 7px 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  background-color: #f8fafc;
+}
+
+.vch-amount-pill span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #475569;
+}
+
+.vch-amount-pill strong {
+  font-size: 18px;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.vch-sign-block {
+  width: 210px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.vch-sign-space {
+  height: 36px;
+}
+
+.vch-sign-line {
+  border-top: 1px solid #1e293b;
+  margin-bottom: 4px;
+}
+
+.vch-sign-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.vch-sign-sub {
+  font-size: 10.5px;
+  color: #475569;
+}
+
+/* ==========================================================================
+   Design 3: Formal A4 Statement (.receipt-invoice)
+   ========================================================================== */
+
+.receipt-invoice {
+  padding: 26px 30px;
+  border: 1px solid #cbd5e1;
+}
+
+.inv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid #0f172a;
+  margin-bottom: 16px;
+}
+
+.inv-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+}
+
+.inv-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 3px;
+}
+
+.inv-pg-name {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.inv-pg-meta {
+  margin: 0 0 2px;
+  font-size: 11.5px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.inv-doc-box {
+  min-width: 200px;
+  text-align: right;
+}
+
+.inv-doc-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.inv-doc-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  padding: 2px 0;
+}
+
+.inv-doc-row span {
+  color: #64748b;
+}
+
+.inv-doc-row strong {
+  color: #0f172a;
+  font-family: var(--font-mono);
+}
+
+.inv-parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.inv-party-box {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 10px 14px;
+}
+
+.inv-party-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.inv-party-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+
+.inv-party-detail {
+  font-size: 12px;
+  color: #334155;
+}
+
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 16px;
+}
+
+.inv-table th {
+  background-color: #0f172a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 9px 12px;
+  text-align: left;
+}
+
+.inv-table th.text-right {
+  text-align: right;
+}
+
+.inv-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid #cbd5e1;
+  font-size: 12.5px;
+  color: #0f172a;
+}
+
+.inv-item-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: #475569;
+}
+
+.inv-totals-row {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+  margin-bottom: 18px;
+  align-items: stretch;
+}
+
+.inv-words-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 10px 12px;
+  background-color: #f8fafc;
+}
+
+.inv-words-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  margin-bottom: 3px;
+}
+
+.inv-words-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 5px;
+}
+
+.inv-ack-note {
+  margin: 0;
+  font-size: 11px;
+  color: #475569;
+}
+
+.inv-summary-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.inv-summary-box div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+}
+
+.inv-summary-box span {
+  color: #475569;
+}
+
+.inv-summary-box strong {
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+}
+
+.inv-balance-row {
+  padding-top: 6px;
+  border-top: 1px solid #cbd5e1;
+  font-size: 13.5px !important;
+}
+
+.inv-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.inv-footer-note {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.inv-sign-box {
+  width: 220px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.inv-sign-space {
+  height: 40px;
+}
+
+.inv-sign-line {
+  border-top: 1px solid #334155;
+  margin-bottom: 5px;
+}
+
+.inv-sign-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.inv-sign-role {
+  font-size: 10.5px;
+  color: #475569;
+}
+
 .print-root {
   display: none;
 }
@@ -1433,7 +2050,7 @@ textarea.form-control {
   }
 }
 
-@media (max-width: 820px) {
+@media screen and (max-width: 820px) {
   .mobile-only {
     display: inline-flex;
   }
@@ -1466,25 +2083,37 @@ textarea.form-control {
   }
 
   .form-grid-2,
-  .rcp-details-grid {
+  .rcp-details-grid,
+  .vch-line-split,
+  .inv-parties,
+  .inv-totals-row {
     grid-template-columns: 1fr;
   }
 
-  .rcp-header {
+  .rcp-header,
+  .inv-header,
+  .vch-strip {
     flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 
-  .rcp-title-block {
+  .rcp-title-block,
+  .inv-doc-box {
     text-align: left;
     width: 100%;
   }
 
-  .rcp-footer {
+  .rcp-footer,
+  .vch-footer,
+  .inv-footer {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .rcp-signature-box {
+  .rcp-signature-box,
+  .vch-sign-block,
+  .inv-sign-box {
     width: 100%;
     text-align: left;
   }
@@ -1500,12 +2129,12 @@ textarea.form-control {
 }
 
 /* ==========================================================================
-   Print Stylesheet (A4 Single-Page Output)
+   Print Stylesheet (Guaranteed A4 Single-Page Output)
    ========================================================================== */
 
 @page {
   size: A4 portrait;
-  margin: 12mm;
+  margin: 10mm;
 }
 
 @media print {
@@ -1517,6 +2146,8 @@ textarea.form-control {
     padding: 0 !important;
     width: 100% !important;
     height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
 
   #auth-screen,
@@ -1531,22 +2162,43 @@ textarea.form-control {
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
   #print-root .receipt-sheet {
     max-width: none !important;
     width: 100% !important;
     box-shadow: none !important;
-    border: 1px solid #cbd5e1 !important;
     border-radius: 0 !important;
-    padding: 20px 24px !important;
+    padding: 16px 20px !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
   #print-root .rcp-top-accent {
-    margin: -20px -24px 18px !important;
+    margin: -16px -20px 14px !important;
+  }
+
+  #print-root .rcp-divider {
+    margin: 12px 0 !important;
+  }
+
+  #print-root .rcp-acknowledgement,
+  #print-root .rcp-details-grid,
+  #print-root .rcp-amount-box {
+    margin-bottom: 12px !important;
+  }
+
+  #print-root .rcp-signature-space,
+  #print-root .inv-sign-space,
+  #print-root .vch-sign-space {
+    height: 32px !important;
   }
 }

@@ -47,6 +47,7 @@
     generateMode: 'saved',
     logoDraftDataUrl: '',
     pendingDraftReceipt: null,
+    activePreviewReceipt: null,
     pendingBackupRestore: null,
     confirmCallback: null
   };
@@ -103,6 +104,7 @@
     }
     if (modalId === 'receipt-modal') {
       state.pendingDraftReceipt = null;
+      state.activePreviewReceipt = null;
     }
   }
 
@@ -233,13 +235,15 @@
     var tbody = $('dashboard-recent-tbody');
     var recent = receipts.slice(0, 6);
     if (recent.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty-cell">No receipts generated yet. Click "New Receipt" to create your first rent receipt.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" class="empty-cell">No receipts generated yet. Click "New Receipt" to create your first rent receipt.</td></tr>';
       return;
     }
 
     tbody.innerHTML = recent.map(function (r) {
       var tenantName = r.tenantSnapshot ? r.tenantSnapshot.name : '—';
       var room = r.tenantSnapshot ? r.tenantSnapshot.roomNumber : '—';
+      var bal = Number(r.balanceAmount) || 0;
+      var balClass = bal > 0 ? 'balance-due-pill' : 'balance-clear-pill';
       return [
         '<tr>',
         '  <td><span class="mono-code">' + ReceiptUI.escapeHtml(r.receiptNumber) + '</span></td>',
@@ -249,6 +253,7 @@
         '  <td>' + ReceiptUI.escapeHtml(r.billingPeriodLabel || ReceiptUI.formatRentMonth(r.rentMonth)) + '</td>',
         '  <td><span class="method-badge">' + ReceiptUI.escapeHtml(r.paymentMethod) + '</span></td>',
         '  <td class="text-right amount-cell">' + ReceiptUI.escapeHtml(ReceiptUI.formatIndianCurrency(r.amount)) + '</td>',
+        '  <td class="text-right amount-cell ' + balClass + '">' + ReceiptUI.escapeHtml(ReceiptUI.formatIndianCurrency(bal)) + '</td>',
         '  <td class="text-right"><button type="button" class="btn btn-sm btn-secondary" data-action="view-receipt" data-id="' + ReceiptUI.escapeHtml(r.id) + '">View / Print</button></td>',
         '</tr>'
       ].join('');
@@ -598,6 +603,7 @@
     if (tenant) {
       $('gen-tenant-name').value = tenant.name || '';
       $('gen-room-number').value = tenant.roomNumber || '';
+      $('gen-actual-rent').value = tenant.monthlyRent || '';
       $('gen-amount').value = tenant.monthlyRent || '';
       $('gen-mobile-number').value = tenant.mobileNumber || '';
     }
@@ -616,8 +622,14 @@
     var room = $('gen-room-number').value.trim() || '—';
     var rentMonth = $('gen-rent-month').value;
     var method = $('gen-payment-method').value || 'UPI';
+    var actualRaw = $('gen-actual-rent').value;
+    var actualRent = Number(actualRaw);
     var amountRaw = $('gen-amount').value;
     var amount = Number(amountRaw);
+
+    var validActual = actualRaw && Number.isFinite(actualRent) && actualRent > 0 ? actualRent : 0;
+    var validPaid = amountRaw && Number.isFinite(amount) && amount > 0 ? amount : 0;
+    var balance = Math.max(0, Number((validActual - validPaid).toFixed(2)));
 
     $('summary-pg-name').textContent = pgName;
     $('summary-receipt-no').textContent = state.nextReceiptPreview.receiptNumber;
@@ -625,10 +637,13 @@
     $('summary-room').textContent = room;
     $('summary-period').textContent = rentMonth ? ReceiptUI.formatRentMonth(rentMonth) : '—';
     $('summary-method').textContent = method;
+    $('summary-actual-rent').textContent = ReceiptUI.formatIndianCurrency(validActual);
+    $('gen-balance-display').value = ReceiptUI.formatIndianCurrency(balance);
+    $('summary-balance').textContent = ReceiptUI.formatIndianCurrency(balance);
 
-    if (amountRaw && Number.isFinite(amount) && amount > 0) {
-      $('summary-amount').textContent = ReceiptUI.formatIndianCurrency(amount);
-      $('gen-amount-words-preview').textContent = ReceiptUI.amountToIndianWords(amount);
+    if (validPaid > 0) {
+      $('summary-amount').textContent = ReceiptUI.formatIndianCurrency(validPaid);
+      $('gen-amount-words-preview').textContent = ReceiptUI.amountToIndianWords(validPaid);
     } else {
       $('summary-amount').textContent = '₹0.00';
       $('gen-amount-words-preview').textContent = 'Enter a valid amount above ₹0';
@@ -640,6 +655,7 @@
     $('gen-payment-date').value = getTodayIso();
     $('gen-rent-month').value = getCurrentMonthYm();
     $('gen-payment-method').value = 'UPI';
+    $('gen-design').value = (state.settings && state.settings.receiptDesign) || 'classic';
     if (!keepDefaults) {
       setGenerateMode('saved');
     }
@@ -675,10 +691,12 @@
 
     var tenantName = $('gen-tenant-name').value.trim();
     var roomNumber = $('gen-room-number').value.trim();
+    var actualRent = Number($('gen-actual-rent').value);
     var amount = Number($('gen-amount').value);
     var paymentDate = $('gen-payment-date').value.trim();
     var rentMonth = $('gen-rent-month').value.trim();
     var paymentMethod = $('gen-payment-method').value.trim();
+    var design = $('gen-design').value || 'classic';
     var transactionId = $('gen-transaction-id').value.trim();
     var mobileNumber = $('gen-mobile-number').value.trim();
     var remarks = $('gen-remarks').value.trim();
@@ -688,8 +706,13 @@
       return;
     }
 
+    if (!Number.isFinite(actualRent) || actualRent <= 0) {
+      showToast('Actual monthly rent must be greater than zero.', 'error');
+      return;
+    }
+
     if (!Number.isFinite(amount) || amount <= 0) {
-      showToast('Payment amount must be greater than zero.', 'error');
+      showToast('Current paying rent must be greater than zero.', 'error');
       return;
     }
 
@@ -697,6 +720,8 @@
       showToast('Please select both Payment Date and Rent Month.', 'error');
       return;
     }
+
+    var balanceAmount = Math.max(0, Number((actualRent - amount).toFixed(2)));
 
     var draft = {
       receiptNumber: state.nextReceiptPreview.receiptNumber,
@@ -707,11 +732,14 @@
         name: tenantName,
         roomNumber: roomNumber,
         mobileNumber: mobileNumber || (selectedTenant ? selectedTenant.mobileNumber : ''),
-        monthlyRent: selectedTenant ? Number(selectedTenant.monthlyRent) : amount,
+        monthlyRent: selectedTenant ? Number(selectedTenant.monthlyRent) : actualRent,
         joiningDate: selectedTenant ? (selectedTenant.joiningDate || '') : ''
       },
       pgSnapshot: buildCurrentPgSnapshot(),
+      actualRent: actualRent,
       amount: amount,
+      balanceAmount: balanceAmount,
+      design: design,
       amountInWords: ReceiptUI.amountToIndianWords(amount),
       paymentDate: paymentDate,
       rentMonth: rentMonth,
@@ -725,12 +753,21 @@
     showReceiptPreviewModal(draft, { isDraft: true });
   }
 
-  function showReceiptPreviewModal(receipt, options) {
-    var isDraft = Boolean(options && options.isDraft);
-    var html = ReceiptUI.renderReceiptHtml(receipt);
-
+  function renderActivePreviewDesign(designOverride) {
+    if (!state.activePreviewReceipt) return;
+    var design = designOverride || state.activePreviewReceipt.design || 'classic';
+    var html = ReceiptUI.renderReceiptHtml(state.activePreviewReceipt, design);
     $('receipt-modal-sheet-container').innerHTML = html;
     $('print-root').innerHTML = html;
+  }
+
+  function showReceiptPreviewModal(receipt, options) {
+    var isDraft = Boolean(options && options.isDraft);
+    var design = receipt.design || (state.settings && state.settings.receiptDesign) || 'classic';
+    state.activePreviewReceipt = receipt;
+
+    $('receipt-modal-design-select').value = design;
+    renderActivePreviewDesign(design);
 
     $('receipt-modal-title').textContent = isDraft
       ? 'Confirm New Rent Receipt (' + receipt.receiptNumber + ')'
@@ -804,7 +841,7 @@
 
     var tbody = $('history-tbody');
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" class="empty-cell">' +
+      tbody.innerHTML = '<tr><td colspan="9" class="empty-cell">' +
         (state.receipts.length === 0 ? 'No receipts saved yet.' : 'No receipts match the current filters.') +
         '</td></tr>';
       return;
@@ -813,6 +850,8 @@
     tbody.innerHTML = filtered.map(function (r) {
       var tenantName = r.tenantSnapshot ? r.tenantSnapshot.name : '—';
       var room = r.tenantSnapshot ? r.tenantSnapshot.roomNumber : '—';
+      var bal = Number(r.balanceAmount) || 0;
+      var balClass = bal > 0 ? 'balance-due-pill' : 'balance-clear-pill';
       return [
         '<tr>',
         '  <td><span class="mono-code">' + ReceiptUI.escapeHtml(r.receiptNumber) + '</span></td>',
@@ -822,6 +861,7 @@
         '  <td>' + ReceiptUI.escapeHtml(r.billingPeriodLabel || ReceiptUI.formatRentMonth(r.rentMonth)) + '</td>',
         '  <td><span class="method-badge">' + ReceiptUI.escapeHtml(r.paymentMethod) + '</span></td>',
         '  <td class="text-right amount-cell">' + ReceiptUI.escapeHtml(ReceiptUI.formatIndianCurrency(r.amount)) + '</td>',
+        '  <td class="text-right amount-cell ' + balClass + '">' + ReceiptUI.escapeHtml(ReceiptUI.formatIndianCurrency(bal)) + '</td>',
         '  <td class="text-right">',
         '    <div class="table-actions">',
         '      <button type="button" class="btn btn-sm btn-secondary" data-action="view-receipt" data-id="' + ReceiptUI.escapeHtml(r.id) + '">View / Print</button>',
@@ -1099,15 +1139,33 @@
     $('mode-saved-btn').addEventListener('click', function () { setGenerateMode('saved'); });
     $('mode-onetime-btn').addEventListener('click', function () { setGenerateMode('onetime'); });
     $('gen-tenant-select').addEventListener('change', handleSavedTenantChange);
-    ['gen-tenant-name', 'gen-room-number', 'gen-amount', 'gen-payment-date', 'gen-rent-month', 'gen-payment-method']
+    ['gen-tenant-name', 'gen-room-number', 'gen-actual-rent', 'gen-amount', 'gen-payment-date', 'gen-rent-month', 'gen-payment-method']
       .forEach(function (id) {
         $(id).addEventListener('input', updateGenerateSummary);
         $(id).addEventListener('change', updateGenerateSummary);
       });
+    $('gen-design').addEventListener('change', function () {
+      var design = $('gen-design').value || 'classic';
+      if (state.settings) state.settings.receiptDesign = design;
+      DB.saveReceiptDesign(design).catch(function () {});
+    });
     $('gen-reset-btn').addEventListener('click', function () { resetGenerateForm(false); });
     $('generate-receipt-form').addEventListener('submit', handleGenerateFormSubmit);
 
     // Receipt Preview Modal controls
+    $('receipt-modal-design-select').addEventListener('change', function () {
+      var design = $('receipt-modal-design-select').value || 'classic';
+      if (state.pendingDraftReceipt) {
+        state.pendingDraftReceipt.design = design;
+        $('gen-design').value = design;
+      }
+      if (state.activePreviewReceipt) {
+        state.activePreviewReceipt.design = design;
+      }
+      if (state.settings) state.settings.receiptDesign = design;
+      renderActivePreviewDesign(design);
+      DB.saveReceiptDesign(design).catch(function () {});
+    });
     $('receipt-confirm-save-btn').addEventListener('click', handleConfirmSaveReceipt);
     $('receipt-print-btn').addEventListener('click', function () {
       global.print();
@@ -1167,6 +1225,10 @@
     $('auth-tab-register').addEventListener('click', function () { switchAuthTab('register'); });
     $('login-form').addEventListener('submit', handleLoginSubmit);
     $('register-form').addEventListener('submit', handleRegisterSubmit);
+    $('forgot-password-link').addEventListener('click', openForgotPasswordMode);
+    $('forgot-back-btn').addEventListener('click', function () { switchAuthTab('login'); });
+    $('forgot-lookup-btn').addEventListener('click', handleForgotLookup);
+    $('forgot-form').addEventListener('submit', handleForgotReset);
     $('logout-btn').addEventListener('click', handleLogout);
   }
 
@@ -1180,6 +1242,19 @@
       box.classList.add('hidden');
       box.textContent = '';
     } else {
+      $('auth-success-box').classList.add('hidden');
+      box.classList.remove('hidden');
+      box.textContent = msg;
+    }
+  }
+
+  function setAuthSuccess(msg) {
+    var box = $('auth-success-box');
+    if (!msg) {
+      box.classList.add('hidden');
+      box.textContent = '';
+    } else {
+      $('auth-error-box').classList.add('hidden');
       box.classList.remove('hidden');
       box.textContent = msg;
     }
@@ -1191,7 +1266,93 @@
     $('auth-tab-register').classList.toggle('active', !isLogin);
     $('login-form').classList.toggle('hidden', !isLogin);
     $('register-form').classList.toggle('hidden', isLogin);
+    $('forgot-form').classList.add('hidden');
     setAuthError('');
+    setAuthSuccess('');
+  }
+
+  function openForgotPasswordMode() {
+    $('login-form').classList.add('hidden');
+    $('register-form').classList.add('hidden');
+    $('forgot-form').classList.remove('hidden');
+    $('forgot-step-lookup').classList.remove('hidden');
+    $('forgot-step-reset').classList.add('hidden');
+    $('forgot-username').value = $('login-username').value.trim();
+    $('forgot-answer').value = '';
+    $('forgot-new-password').value = '';
+    $('forgot-confirm-password').value = '';
+    setAuthError('');
+    setAuthSuccess('');
+  }
+
+  function handleForgotLookup() {
+    setAuthError('');
+    var username = $('forgot-username').value.trim();
+    if (!username) {
+      setAuthError('Please enter your username.');
+      return;
+    }
+
+    var btn = $('forgot-lookup-btn');
+    btn.disabled = true;
+
+    DB.forgotLookup(username)
+      .then(function (res) {
+        $('forgot-question-text').textContent = res.question;
+        $('forgot-step-lookup').classList.add('hidden');
+        $('forgot-step-reset').classList.remove('hidden');
+        $('forgot-answer').focus();
+      })
+      .catch(function (err) {
+        setAuthError(err && err.message ? err.message : 'Unable to find account.');
+      })
+      .finally(function () {
+        btn.disabled = false;
+      });
+  }
+
+  function handleForgotReset(event) {
+    event.preventDefault();
+    setAuthError('');
+
+    var username = $('forgot-username').value.trim();
+    var answer = $('forgot-answer').value.trim();
+    var newPassword = $('forgot-new-password').value;
+    var confirmPassword = $('forgot-confirm-password').value;
+
+    if (!answer) {
+      setAuthError('Please enter your verification answer.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setAuthError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setAuthError('New passwords do not match.');
+      return;
+    }
+
+    var btn = $('forgot-reset-btn');
+    btn.disabled = true;
+
+    DB.forgotReset({
+      username: username,
+      answer: answer,
+      newPassword: newPassword
+    })
+      .then(function () {
+        switchAuthTab('login');
+        $('login-username').value = username;
+        $('login-password').value = '';
+        setAuthSuccess('Password updated! You can now sign in with your new password.');
+      })
+      .catch(function (err) {
+        setAuthError(err && err.message ? err.message : 'Failed to reset password.');
+      })
+      .finally(function () {
+        btn.disabled = false;
+      });
   }
 
   function showAuthScreen(errorMsg) {
@@ -1204,8 +1365,8 @@
     state.user = user;
     $('auth-screen').classList.add('hidden');
     $('app-shell').classList.remove('hidden');
-    resetGenerateForm(false);
     return refreshAllState().then(function () {
+      resetGenerateForm(false);
       navigateTo('dashboard');
     });
   }
@@ -1213,6 +1374,7 @@
   function handleLoginSubmit(event) {
     event.preventDefault();
     setAuthError('');
+    setAuthSuccess('');
 
     var username = $('login-username').value.trim();
     var password = $('login-password').value;
@@ -1241,11 +1403,14 @@
   function handleRegisterSubmit(event) {
     event.preventDefault();
     setAuthError('');
+    setAuthSuccess('');
 
     var displayName = $('reg-display-name').value.trim();
     var username = $('reg-username').value.trim();
     var password = $('reg-password').value;
     var confirmPassword = $('reg-confirm-password').value;
+    var securityQuestion = $('reg-security-question').value;
+    var securityAnswer = $('reg-security-answer').value.trim();
 
     if (!displayName || !username || !password) {
       setAuthError('Please fill in all required account fields.');
@@ -1262,13 +1427,20 @@
       return;
     }
 
+    if (!securityQuestion || !securityAnswer) {
+      setAuthError('Please select a security question and provide an answer.');
+      return;
+    }
+
     var btn = $('register-submit-btn');
     btn.disabled = true;
 
     DB.register({
       displayName: displayName,
       username: username,
-      password: password
+      password: password,
+      securityQuestion: securityQuestion,
+      securityAnswer: securityAnswer
     })
       .then(function (user) {
         $('register-form').reset();
@@ -1293,6 +1465,9 @@
         state.profile = null;
         state.tenants = [];
         state.receipts = [];
+        state.pendingDraftReceipt = null;
+        state.activePreviewReceipt = null;
+        $('print-root').innerHTML = '';
         showAuthScreen('');
         switchAuthTab('login');
         showToast('Signed out.', 'success');

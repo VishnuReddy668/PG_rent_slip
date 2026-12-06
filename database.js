@@ -79,6 +79,27 @@
     return apiRequest('/api/auth/logout', { method: 'POST' });
   }
 
+  function forgotLookup(username) {
+    return apiRequest('/api/auth/forgot/lookup', {
+      method: 'POST',
+      body: JSON.stringify({ username: username })
+    });
+  }
+
+  function forgotReset(payload) {
+    return apiRequest('/api/auth/forgot/reset', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  function saveReceiptDesign(receiptDesign) {
+    return apiRequest('/api/settings/design', {
+      method: 'PUT',
+      body: JSON.stringify({ receiptDesign: receiptDesign })
+    });
+  }
+
   function getBootstrapData() {
     return apiRequest('/api/bootstrap', { method: 'GET' });
   }
@@ -159,6 +180,9 @@
     register: register,
     login: login,
     logout: logout,
+    forgotLookup: forgotLookup,
+    forgotReset: forgotReset,
+    saveReceiptDesign: saveReceiptDesign,
     getBootstrapData: getBootstrapData,
     saveProfileAndPrefix: saveProfileAndPrefix,
     saveTenant: saveTenant,

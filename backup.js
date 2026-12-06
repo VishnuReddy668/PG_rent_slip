@@ -161,6 +161,16 @@
       var tenantSnap = isPlainObject(r.tenantSnapshot) ? r.tenantSnapshot : {};
       var pgSnap = isPlainObject(r.pgSnapshot) ? r.pgSnapshot : {};
 
+      var actualRent = Number(r.actualRent) > 0
+        ? Number(r.actualRent)
+        : (Number(tenantSnap.monthlyRent) > 0 ? Number(tenantSnap.monthlyRent) : amount);
+      var balanceAmount = r.balanceAmount !== undefined && Number.isFinite(Number(r.balanceAmount))
+        ? Math.max(0, Number(r.balanceAmount))
+        : Math.max(0, Number((actualRent - amount).toFixed(2)));
+      var design = ['classic', 'voucher', 'invoice'].indexOf(String(r.design || 'classic')) !== -1
+        ? String(r.design)
+        : 'classic';
+
       normalizedReceipts.push({
         id: id,
         receiptNumber: receiptNumber,
@@ -183,7 +193,10 @@
           gstin: String(pgSnap.gstin || '').trim(),
           logoDataUrl: String(pgSnap.logoDataUrl || '')
         },
+        actualRent: actualRent,
         amount: amount,
+        balanceAmount: balanceAmount,
+        design: design,
         amountInWords: String(r.amountInWords || global.PGReceipt.amountToIndianWords(amount)),
         paymentDate: paymentDate,
         rentMonth: rentMonth,
@@ -217,6 +230,9 @@
     var rawSettings = isPlainObject(raw.settings) ? raw.settings : {};
     var prefix = global.PGDB.sanitizePrefix(rawSettings.receiptPrefix || 'REC');
     var nextSeq = Math.max(parseInt(rawSettings.nextSequenceNumber, 10) || 1, maxSeq + 1, 1);
+    var receiptDesign = ['classic', 'voucher', 'invoice'].indexOf(String(rawSettings.receiptDesign || 'classic')) !== -1
+      ? String(rawSettings.receiptDesign)
+      : 'classic';
 
     return {
       valid: true,
@@ -235,7 +251,8 @@
         receipts: normalizedReceipts,
         settings: {
           receiptPrefix: prefix,
-          nextSequenceNumber: nextSeq
+          nextSequenceNumber: nextSeq,
+          receiptDesign: receiptDesign
         }
       }
     };
@@ -333,7 +350,8 @@
       }
     ];
 
-    function makeReceipt(seq, tenant, amount, paymentDate, rentMonth, method, txnId, remarks) {
+    function makeReceipt(seq, tenant, actualRent, amount, design, paymentDate, rentMonth, method, txnId, remarks) {
+      var balance = Math.max(0, Number((actualRent - amount).toFixed(2)));
       return {
         id: 'rcp_sample_' + seq,
         receiptNumber: 'REC-' + String(seq).padStart(4, '0'),
@@ -348,7 +366,10 @@
           joiningDate: tenant.joiningDate
         },
         pgSnapshot: Object.assign({}, pgProfile),
+        actualRent: actualRent,
         amount: amount,
+        balanceAmount: balance,
+        design: design,
         amountInWords: global.PGReceipt.amountToIndianWords(amount),
         paymentDate: paymentDate,
         rentMonth: rentMonth,
@@ -361,10 +382,10 @@
     }
 
     var receipts = [
-      makeReceipt(1, tenants[0], 9500, prevDateIso, prevYM, 'UPI', 'UPI631098451234', '2-sharing AC room'),
-      makeReceipt(2, tenants[1], 8500, prevDateIso, prevYM, 'Bank Transfer', 'IMPS202611058821', ''),
-      makeReceipt(3, tenants[0], 9500, todayIso, currentYM, 'UPI', 'UPI634012987654', 'Paid on time'),
-      makeReceipt(4, tenants[2], 11000, todayIso, currentYM, 'Cash', '', 'Single room rent including Wi-Fi')
+      makeReceipt(1, tenants[0], 9500, 9500, 'voucher', prevDateIso, prevYM, 'UPI', 'UPI631098451234', '2-sharing AC room'),
+      makeReceipt(2, tenants[1], 8500, 6000, 'voucher', prevDateIso, prevYM, 'Bank Transfer', 'IMPS202611058821', 'Partial payment; balance ₹2,500 due'),
+      makeReceipt(3, tenants[0], 9500, 9500, 'invoice', todayIso, currentYM, 'UPI', 'UPI634012987654', 'Paid on time'),
+      makeReceipt(4, tenants[2], 11000, 11000, 'classic', todayIso, currentYM, 'Cash', '', 'Single room rent including Wi-Fi')
     ];
 
     return {
@@ -373,7 +394,8 @@
       receipts: receipts,
       settings: {
         receiptPrefix: 'REC',
-        nextSequenceNumber: 5
+        nextSequenceNumber: 5,
+        receiptDesign: 'voucher'
       }
     };
   }

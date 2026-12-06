@@ -29,6 +29,7 @@
       </div>
 
       <div id="auth-error-box" class="auth-error hidden" role="alert"></div>
+      <div id="auth-success-box" class="auth-success hidden" role="status"></div>
 
       <!-- Sign In Form -->
       <form id="login-form" class="form-stack" novalidate>
@@ -37,7 +38,10 @@
           <input type="text" id="login-username" class="form-control" autocomplete="username" placeholder="Enter your username" required>
         </div>
         <div class="form-group">
-          <label for="login-password">Password <span class="required">*</span></label>
+          <div class="label-row">
+            <label for="login-password">Password <span class="required">*</span></label>
+            <button type="button" id="forgot-password-link" class="text-link-btn">Forgot password?</button>
+          </div>
           <input type="password" id="login-password" class="form-control" autocomplete="current-password" placeholder="Enter your password" required>
         </div>
         <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">Sign In</button>
@@ -54,15 +58,69 @@
           <input type="text" id="reg-username" class="form-control" autocomplete="username" placeholder="e.g. ramesh_pg" required>
           <small class="form-hint">3–32 characters (letters, numbers, _, ., -)</small>
         </div>
-        <div class="form-group">
-          <label for="reg-password">Password <span class="required">*</span></label>
-          <input type="password" id="reg-password" class="form-control" autocomplete="new-password" placeholder="Minimum 6 characters" required>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="reg-password">Password <span class="required">*</span></label>
+            <input type="password" id="reg-password" class="form-control" autocomplete="new-password" placeholder="Min 6 characters" required>
+          </div>
+          <div class="form-group">
+            <label for="reg-confirm-password">Confirm Password <span class="required">*</span></label>
+            <input type="password" id="reg-confirm-password" class="form-control" autocomplete="new-password" placeholder="Re-enter password" required>
+          </div>
         </div>
         <div class="form-group">
-          <label for="reg-confirm-password">Confirm Password <span class="required">*</span></label>
-          <input type="password" id="reg-confirm-password" class="form-control" autocomplete="new-password" placeholder="Re-enter password" required>
+          <label for="reg-security-question">Security Question (for Forgot Password) <span class="required">*</span></label>
+          <select id="reg-security-question" class="form-control" required>
+            <option value="What is the name of your first school?">What is the name of your first school?</option>
+            <option value="What is your favorite city?">What is your favorite city?</option>
+            <option value="What is your pet's name?">What is your pet's name?</option>
+            <option value="What is your mother's maiden name?">What is your mother's maiden name?</option>
+            <option value="What is the name of your PG?">What is the name of your PG?</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="reg-security-answer">Security Answer <span class="required">*</span></label>
+          <input type="text" id="reg-security-answer" class="form-control" placeholder="Answer used to reset forgotten password" required>
         </div>
         <button type="submit" id="register-submit-btn" class="btn btn-primary btn-block">Create Account &amp; Sign In</button>
+      </form>
+
+      <!-- Forgot Password Form -->
+      <form id="forgot-form" class="form-stack hidden" novalidate>
+        <div class="forgot-header">
+          <h2 class="forgot-title">Reset Forgotten Password</h2>
+          <button type="button" id="forgot-back-btn" class="text-link-btn">Back to Sign In</button>
+        </div>
+
+        <div id="forgot-step-lookup" class="form-stack">
+          <div class="form-group">
+            <label for="forgot-username">Enter your Username <span class="required">*</span></label>
+            <input type="text" id="forgot-username" class="form-control" autocomplete="username" placeholder="e.g. ramesh_pg" required>
+          </div>
+          <button type="button" id="forgot-lookup-btn" class="btn btn-primary btn-block">Continue</button>
+        </div>
+
+        <div id="forgot-step-reset" class="form-stack hidden">
+          <div class="forgot-question-box">
+            <span class="muted-text">Verification Question:</span>
+            <strong id="forgot-question-text"></strong>
+          </div>
+          <div class="form-group">
+            <label for="forgot-answer">Your Answer <span class="required">*</span></label>
+            <input type="text" id="forgot-answer" class="form-control" placeholder="Enter your verification answer" required>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="forgot-new-password">New Password <span class="required">*</span></label>
+              <input type="password" id="forgot-new-password" class="form-control" autocomplete="new-password" placeholder="Min 6 characters" required>
+            </div>
+            <div class="form-group">
+              <label for="forgot-confirm-password">Confirm Password <span class="required">*</span></label>
+              <input type="password" id="forgot-confirm-password" class="form-control" autocomplete="new-password" placeholder="Re-enter password" required>
+            </div>
+          </div>
+          <button type="submit" id="forgot-reset-btn" class="btn btn-primary btn-block">Reset Password</button>
+        </div>
       </form>
 
       <p class="auth-footnote">All accounts and receipts are stored locally in <code>data.db</code> inside the project folder.</p>
@@ -201,12 +259,13 @@
                     <th>Room</th>
                     <th>Rent Month</th>
                     <th>Method</th>
-                    <th class="text-right">Amount</th>
+                    <th class="text-right">Paid</th>
+                    <th class="text-right">Balance</th>
                     <th class="text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody id="dashboard-recent-tbody">
-                  <tr><td colspan="8" class="empty-cell">No receipts generated yet.</td></tr>
+                  <tr><td colspan="9" class="empty-cell">No receipts generated yet.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -255,9 +314,22 @@
 
                 <div class="form-grid-2">
                   <div class="form-group">
-                    <label for="gen-amount">Payment Amount (₹) <span class="required">*</span></label>
+                    <label for="gen-actual-rent">Actual Monthly Rent (₹) <span class="required">*</span></label>
+                    <input type="number" id="gen-actual-rent" class="form-control" min="1" step="0.01" placeholder="e.g. 9500" required>
+                    <small class="form-hint">Total rent payable for this billing period</small>
+                  </div>
+                  <div class="form-group">
+                    <label for="gen-amount">Current Paying Rent (₹) <span class="required">*</span></label>
                     <input type="number" id="gen-amount" class="form-control" min="1" step="0.01" placeholder="e.g. 8500" required>
                     <small id="gen-amount-words-preview" class="form-hint accent-hint">Enter amount to preview in words</small>
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="gen-balance-display">Balance Amount (₹)</label>
+                    <input type="text" id="gen-balance-display" class="form-control" value="₹0.00" readonly>
+                    <small class="form-hint">Auto-calculated: Actual Rent − Current Paying Rent</small>
                   </div>
                   <div class="form-group">
                     <label for="gen-payment-date">Payment Date <span class="required">*</span></label>
@@ -292,9 +364,19 @@
                   </div>
                 </div>
 
-                <div class="form-group">
-                  <label for="gen-remarks">Additional Remarks <span class="optional">(Optional)</span></label>
-                  <input type="text" id="gen-remarks" class="form-control" placeholder="e.g. Includes electricity charges / maintenance">
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="gen-design">Receipt Paper Design</label>
+                    <select id="gen-design" class="form-control">
+                      <option value="classic">Classic Card (Original)</option>
+                      <option value="voucher">Indian PG Receipt Book (Voucher)</option>
+                      <option value="invoice">Formal A4 Statement</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="gen-remarks">Additional Remarks <span class="optional">(Optional)</span></label>
+                    <input type="text" id="gen-remarks" class="form-control" placeholder="e.g. Includes electricity / food charges">
+                  </div>
                 </div>
 
                 <div class="form-actions">
@@ -334,9 +416,17 @@
                   <span>Payment Method</span>
                   <strong id="summary-method">UPI</strong>
                 </div>
+                <div class="summary-row">
+                  <span>Actual Rent</span>
+                  <strong id="summary-actual-rent">₹0.00</strong>
+                </div>
                 <div class="summary-row summary-total">
-                  <span>Amount</span>
+                  <span>Paying Now</span>
                   <strong id="summary-amount">₹0.00</strong>
+                </div>
+                <div class="summary-row">
+                  <span>Balance Amount</span>
+                  <strong id="summary-balance">₹0.00</strong>
                 </div>
               </div>
               <div class="summary-note">
@@ -393,12 +483,13 @@
                     <th>Room</th>
                     <th>Rent Month</th>
                     <th>Method</th>
-                    <th class="text-right">Amount</th>
+                    <th class="text-right">Paid</th>
+                    <th class="text-right">Balance</th>
                     <th class="text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="history-tbody">
-                  <tr><td colspan="8" class="empty-cell">No receipts found.</td></tr>
+                  <tr><td colspan="9" class="empty-cell">No receipts found.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -675,6 +766,12 @@
           <p id="receipt-modal-subtitle" class="modal-subtitle">A4 Print-Ready Format</p>
         </div>
         <div class="modal-header-actions">
+          <label for="receipt-modal-design-select" class="sr-only">Receipt Design</label>
+          <select id="receipt-modal-design-select" class="form-control form-control-sm" aria-label="Receipt Design">
+            <option value="classic">Design: Classic Card</option>
+            <option value="voucher">Design: PG Receipt Book</option>
+            <option value="invoice">Design: Formal A4 Statement</option>
+          </select>
           <button type="button" id="receipt-confirm-save-btn" class="btn btn-primary hidden">Confirm &amp; Save Receipt</button>
           <button type="button" id="receipt-print-btn" class="btn btn-primary hidden">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
